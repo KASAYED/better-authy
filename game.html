@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cricket Game</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #12193a;
+      --accent: #00e5ff;
+      --accent-2: #4afc8d;
+      --text: #e6f1ff;
+      --muted: #9fb3c8;
+      --danger: #ff4d6d;
+      --warning: #ffcc00;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      background: radial-gradient(1200px 800px at 80% -10%, #1a2255 0%, var(--bg) 60%);
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 28px;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+    .panel {
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding: 16px;
+    }
+    .controls .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    select, input[type="number"] {
+      width: 100%;
+      padding: 10px 12px;
+      background: #0e1430;
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--text);
+      border-radius: 8px;
+      outline: none;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      padding: 16px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    button {
+      background: linear-gradient(180deg, rgba(0,229,255,0.3), rgba(0,229,255,0.15));
+      border: 1px solid rgba(0,229,255,0.5);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      transition: transform .06s ease, box-shadow .15s ease, background .2s ease;
+    }
+    button:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,229,255,0.25);}
+    button:active { transform: translateY(0);}
+    button.secondary {
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.04));
+      border-color: rgba(255,255,255,0.15);
+    }
+    button.danger {
+      background: linear-gradient(180deg, rgba(255,77,109,0.4), rgba(255,77,109,0.2));
+      border-color: rgba(255,77,109,0.6);
+    }
+    button[disabled] {
+      opacity: .6;
+      cursor: not-allowed;
+      filter: grayscale(.2);
+    }
+    .scoreboard {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0,1fr));
+      gap: 10px;
+      padding: 16px;
+    }
+    .card {
+      padding: 14px;
+      border-radius: 12px;
+      background: #0e1430;
+      border: 1px solid rgba(255,255,255,0.08);
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .card h3 {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .card .value {
+      margin-top: 6px;
+      font-size: 22px;
+      font-weight: 700;
+    }
+    .ball-strip {
+      margin-top: 16px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .ball {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: linear-gradient(145deg, rgba(255,255,255,0.06), rgba(0,0,0,0.08));
+    }
+    .ball.w { background: linear-gradient(180deg, rgba(255,77,109,0.7), rgba(255,77,109,0.35));}
+    .ball.fh { outline: 2px dashed var(--warning); }
+    .ball.b { background: linear-gradient(180deg, rgba(255,204,0,0.7), rgba(255,204,0,0.35));}
+    .ball.six { background: linear-gradient(180deg, rgba(74,252,141,0.7), rgba(74,252,141,0.35));}
+    .overs-log {
+      padding: 16px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .over-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 6px 0;
+    }
+    .over-row .label {
+      width: 64px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .over-row .balls {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .commentary {
+      margin-top: 16px;
+      padding: 16px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      max-height: 180px;
+      overflow: auto;
+      font-size: 14px;
+    }
+    .footer {
+      margin-top: 18px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .tag {
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.04);
+    }
+    @media (max-width: 800px) {
+      .controls { grid-template-columns: repeat(2, 1fr); }
+      .scoreboard { grid-template-columns: repeat(3, 1fr);}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Cricket Game</h1>
+      <div class="tag" id="modeTag">Batting</div>
+    </header>
+
+    <section class="panel">
+      <div class="controls">
+        <div class="field">
+          <label for="overs">Overs</label>
+          <select id="overs">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+            <option value="5">5</option>
+            <option value="10">10</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="wickets">Wickets</label>
+          <select id="wickets">
+            <option value="2" selected>2</option>
+            <option value="5">5</option>
+            <option value="10">10</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="target">Target (optional)</label>
+          <input id="target" type="number" min="0" step="1" placeholder="e.g. 30" />
+        </div>
+        <div class="field">
+          <label for="autoplay">Auto play</label>
+          <select id="autoplay">
+            <option value="off" selected>Off</option>
+            <option value="slow">Slow</option>
+            <option value="fast">Fast</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="startBtn">Start match</button>
+        <button id="ballBtn" disabled>Play ball</button>
+        <button id="undoBtn" class="secondary" disabled>Undo</button>
+        <button id="resetBtn" class="danger">Reset</button>
+        <div style="margin-left:auto;color:var(--muted);font-size:12px">High score: <span id="highScore">0</span></div>
+      </div>
+
+      <div class="scoreboard">
+        <div class="card"><h3>Runs</h3><div class="value" id="runs">0</div></div>
+        <div class="card"><h3>Wickets</h3><div class="value" id="wkts">0</div></div>
+        <div class="card"><h3>Overs</h3><div class="value" id="oversText">0.0</div></div>
+        <div class="card"><h3>R/R</h3><div class="value" id="rr">0.00</div></div>
+        <div class="card"><h3>Target</h3><div class="value" id="targetText">—</div></div>
+        <div class="card"><h3>Req R/R</h3><div class="value" id="req">—</div></div>
+      </div>
+
+      <div class="ball-strip" id="currentOver"></div>
+      <div class="overs-log" id="oversLog"></div>
+      <div class="commentary" id="comms"></div>
+      <div class="footer">
+        <div>Tip: No-balls give a Free Hit (FH). Wides/No-balls add 1 and don’t count as balls.</div>
+        <div id="statusTag" class="tag">Ready</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const $ = (sel) => document.querySelector(sel);
+    const runsEl = $("#runs");
+    const wktsEl = $("#wkts");
+    const oversTextEl = $("#oversText");
+    const rrEl = $("#rr");
+    const targetTextEl = $("#targetText");
+    const reqEl = $("#req");
+    const currentOverEl = $("#currentOver");
+    const oversLogEl = $("#oversLog");
+    const commsEl = $("#comms");
+    const statusTag = $("#statusTag");
+    const modeTag = $("#modeTag");
+    const startBtn = $("#startBtn");
+    const ballBtn = $("#ballBtn");
+    const resetBtn = $("#resetBtn");
+    const undoBtn = $("#undoBtn");
+    const oversSel = $("#overs");
+    const wicketsSel = $("#wickets");
+    const targetInput = $("#target");
+    const autoplaySel = $("#autoplay");
+    const highScoreEl = $("#highScore");
+
+    const OUTCOMES = [
+      { type: "legal", runs: 0, p: 0.18, text: "Dot ball." },
+      { type: "legal", runs: 1, p: 0.28, text: "Quick single." },
+      { type: "legal", runs: 2, p: 0.12, text: "Two runs." },
+      { type: "legal", runs: 3, p: 0.04, text: "They push for three!" },
+      { type: "legal", runs: 4, p: 0.17, text: "Cracked for FOUR!" },
+      { type: "legal", runs: 6, p: 0.09, text: "SIX! Into the stands!" },
+      { type: "wicket", runs: 0, p: 0.08, text: "OUT! The batter departs." },
+      { type: "wide", runs: 1, p: 0.02, text: "That's a wide." },
+      { type: "noball", runs: 1, p: 0.02, text: "No ball! Free hit coming up." },
+    ];
+
+    const pick = (rand) => {
+      let r = rand();
+      let acc = 0;
+      for (const o of OUTCOMES) {
+        acc += o.p;
+        if (r < acc) return { ...o };
+      }
+      return { ...OUTCOMES[1] };
+    };
+
+    const formatOvers = (balls) => {
+      const overs = Math.floor(balls / 6);
+      const rem = balls % 6;
+      return overs + "." + rem;
+    };
+
+    const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+    function randomSeeded(seed) {
+      let x = Math.imul(48271, seed >>> 0) % 2147483647;
+      return function() {
+        x = Math.imul(48271, x) % 2147483647;
+        return (x & 0x7fffffff) / 2147483647;
+      }
+    }
+
+    const saveKey = (ov,wk) => "cricket_highscore_" + ov + "x" + wk;
+    const loadHigh = (ov, wk) => Number(localStorage.getItem(saveKey(ov,wk)) || "0");
+    const saveHigh = (ov, wk, runs) => {
+      const cur = loadHigh(ov,wk);
+      if (runs > cur) localStorage.setItem(saveKey(ov,wk), String(runs));
+    };
+
+    const State = {
+      oversMax: 2,
+      wicketsMax: 2,
+      target: null,
+      runs: 0,
+      wickets: 0,
+      legalBalls: 0,
+      freeHit: false,
+      overBalls: [],
+      overs: [],
+      history: [],
+      rng: Math.random,
+      active: false,
+      autoplay: "off",
+    };
+
+    function resetAll() {
+      State.oversMax = Number(oversSel.value);
+      State.wicketsMax = Number(wicketsSel.value);
+      State.target = targetInput.value ? Math.max(1, Math.floor(Number(targetInput.value))) : null;
+      State.runs = 0;
+      State.wickets = 0;
+      State.legalBalls = 0;
+      State.freeHit = false;
+      State.overBalls = [];
+      State.overs = [];
+      State.history = [];
+      State.rng = randomSeeded(Date.now() % 2147483647);
+      State.active = false;
+      State.autoplay = autoplaySel.value;
+      updateHigh();
+      render();
+      setStatus("Ready");
+      setButtons(true, false, true);
+    }
+
+    function setButtons(startEnabled, playEnabled, resetEnabled) {
+      startBtn.disabled = !startEnabled;
+      ballBtn.disabled = !playEnabled;
+      resetBtn.disabled = !resetEnabled;
+      undoBtn.disabled = State.history.length === 0 || !State.active;
+    }
+
+    function setStatus(text) {
+      statusTag.textContent = text;
+    }
+
+    function updateHigh() {
+      highScoreEl.textContent = loadHigh(State.oversMax, State.wicketsMax);
+    }
+
+    function startMatch() {
+      resetAll();
+      State.active = true;
+      setStatus("In progress");
+      setButtons(false, true, true);
+      if (State.target != null) targetTextEl.textContent = State.target;
+      if (State.autoplay !== "off") kickAuto();
+    }
+
+    function endMatch(reason) {
+      State.active = false;
+      setButtons(true, false, true);
+      setStatus("Match over: " + reason);
+      saveHigh(State.oversMax, State.wicketsMax, State.runs);
+      updateHigh();
+      addComm("Innings ends - " + reason + " | Final: " + State.runs + "/" + State.wickets + " in " + formatOvers(State.legalBalls));
+    }
+
+    function addComm(line) {
+      const p = document.createElement("div");
+      p.textContent = line;
+      commsEl.prepend(p);
+    }
+
+    function pushBallBadge(text, cls="") {
+      const b = document.createElement("div");
+      b.className = "ball " + cls;
+      b.textContent = text;
+      currentOverEl.appendChild(b);
+      currentOverEl.scrollLeft = currentOverEl.scrollWidth;
+    }
+
+    function newOver() {
+      if (State.overBalls.length) {
+        State.overs.push(State.overBalls.slice());
+      }
+      State.overBalls = [];
+      currentOverEl.innerHTML = "";
+      renderOversLog();
+    }
+
+    function renderOversLog() {
+      oversLogEl.innerHTML = "";
+      State.overs.forEach((over, idx) => {
+        const row = document.createElement("div");
+        row.className = "over-row";
+        const label = document.createElement("div");
+        label.className = "label";
+        label.textContent = "Over " + (idx + 1);
+        const balls = document.createElement("div");
+        balls.className = "balls";
+        over.forEach(o => {
+          const el = document.createElement("div");
+          el.className = "ball " + (o.cls || "");
+          el.textContent = o.text;
+          balls.appendChild(el);
+        });
+        row.appendChild(label);
+        row.appendChild(balls);
+        oversLogEl.appendChild(row);
+      });
+    }
+
+    function render() {
+      runsEl.textContent = String(State.runs);
+      wktsEl.textContent = String(State.wickets) + " / " + State.wicketsMax;
+      oversTextEl.textContent = formatOvers(State.legalBalls) + " / " + State.oversMax;
+      const oversFac = State.legalBalls / 6;
+      const rr = oversFac > 0 ? (State.runs / oversFac) : 0;
+      rrEl.textContent = rr.toFixed(2);
+      if (State.target != null) {
+        targetTextEl.textContent = State.target;
+        const remainingRuns = State.target - State.runs;
+        const remainingBalls = State.oversMax * 6 - State.legalBalls;
+        const req = remainingRuns > 0 && remainingBalls > 0 ? (remainingRuns / (remainingBalls / 6)) : 0;
+        reqEl.textContent = remainingRuns > 0 ? req.toFixed(2) : "—";
+      } else {
+        targetTextEl.textContent = "—";
+        reqEl.textContent = "—";
+      }
+      // Current over strip re-render
+      currentOverEl.innerHTML = "";
+      State.overBalls.forEach(o => {
+        const el = document.createElement("div");
+        el.className = "ball " + (o.cls || "");
+        el.textContent = o.text;
+        currentOverEl.appendChild(el);
+      });
+      renderOversLog();
+      undoBtn.disabled = State.history.length === 0 || !State.active;
+    }
+
+    function isInningsOver() {
+      const oversDone = Math.floor(State.legalBalls / 6) >= State.oversMax;
+      const allOut = State.wickets >= State.wicketsMax;
+      const chased = State.target != null && State.runs >= State.target;
+      return oversDone || allOut || chased;
+    }
+
+    function ball() {
+      if (!State.active) return;
+      const prev = {
+        runs: State.runs,
+        wickets: State.wickets,
+        legalBalls: State.legalBalls,
+        freeHit: State.freeHit,
+        overBallsLen: State.overBalls.length,
+        oversLen: State.overs.length
+      };
+
+      let outcome = pick(State.rng);
+
+      if (outcome.type === "wicket" && State.freeHit) {
+        // Convert wicket on free hit to a single
+        outcome = { type: "legal", runs: 1, text: "Free Hit! Sneak a single.", p: 0 };
+      }
+
+      if (outcome.type === "wide") {
+        State.runs += 1;
+        State.overBalls.push({ text: "Wd", cls: "b" });
+        pushBallBadge("Wd", "b");
+        addComm(outcome.text);
+        State.history.push({ kind: "wide", prev });
+        render();
+        return;
+      }
+
+      if (outcome.type === "noball") {
+        State.runs += 1;
+        State.freeHit = true;
+       State.overBalls.push({ text: "Nb", cls: "b fh" });
+        pushBallBadge("Nb", "b fh");
+        addComm(outcome.text);
+        State.history.push({ kind: "noball", prev });
+        render();
+        return;
+      }
+
+      // Legal delivery
+      State.legalBalls += 1;
+      if (outcome.type === "wicket") {
+        State.wickets += 1;
+        State.overBalls.push({ text: "W", cls: "w" });
+        pushBallBadge("W", "w");
+        addComm(outcome.text);
+        State.freeHit = false;
+      } else {
+        State.runs += outcome.runs;
+        State.overBalls.push({
+          text: String(outcome.runs),
+          cls: outcome.runs === 6 ? "six" : ""
+        });
+        pushBallBadge(String(outcome.runs), outcome.runs === 6 ? "six" : "");
+        addComm(outcome.text);
+        State.freeHit = false;
+      }
+
+      State.history.push({ kind: "legal", prev });
+
+      if (State.legalBalls % 6 === 0) {
+        newOver();
+      }
+
+      render();
+
+      if (isInningsOver()) {
+        let reason = "";
+        if (State.wickets >= State.wicketsMax) reason = "All out";
+        else if (Math.floor(State.legalBalls / 6) >= State.oversMax) reason = "Overs completed";
+        else if (State.target != null && State.runs >= State.target) reason = "Target chased";
+        endMatch(reason);
+      }
+    }
+
+    function undo() {
+      if (!State.active || State.history.length === 0) return;
+      const last = State.history.pop();
+      const p = last.prev;
+      State.runs = p.runs;
+      State.wickets = p.wickets;
+      State.legalBalls = p.legalBalls;
+      State.freeHit = p.freeHit;
+      // shrink over arrays if needed
+      while (State.overs.length > p.oversLen) State.overs.pop();
+      while (State.overBalls.length > p.overBallsLen) State.overBalls.pop();
+      render();
+      setStatus("Reverted last ball");
+    }
+
+    function kickAuto() {
+      const speed = State.autoplay === "slow" ? 900 : 350;
+      const tick = () => {
+        if (!State.active) return;
+        ball();
+        if (!State.active) return;
+        setTimeout(tick, speed);
+      };
+      setTimeout(tick, speed);
+    }
+
+    startBtn.addEventListener("click", startMatch);
+    ballBtn.addEventListener("click", ball);
+    resetBtn.addEventListener("click", resetAll);
+    undoBtn.addEventListener("click", undo);
+
+    // Keyboard shortcuts
+    window.addEventListener("keydown", (e) => {
+      if (e.key === " " && !ballBtn.disabled) { e.preventDefault(); ball(); }
+      if (e.key.toLowerCase() === "u" && !undoBtn.disabled) { e.preventDefault(); undo(); }
+      if (e.key.toLowerCase() === "s" && !startBtn.disabled) { e.preventDefault(); startMatch(); }
+    });
+
+    // Initial mount
+    resetAll();
+  </script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D Runner - HTML/CSS/JS</title>
+  <style>
+    html, body { height:100%; margin:0; overflow:hidden; background:#0b1020; color:#e6f1ff; font-family:system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial;}
+    #hud { position:fixed; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:10px 14px; pointer-events:none; }
+    #left { display:flex; gap:14px; align-items:center;}
+    .pill { border:1px solid rgba(255,255,255,0.2); background:rgba(255,255,255,0.06); border-radius:999px; padding:6px 10px; font-weight:600; font-size:14px; }
+    #center { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; }
+    #center .panel { pointer-events:auto; text-align:center; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.15); border-radius:12px; padding:16px 18px; backdrop-filter: blur(6px); }
+    #center .panel h1 { margin:0 0 8px; font-size:20px;}
+    #center .panel p { margin:4px 0; color:#9fb3c8; font-size:13px;}
+    #startBtn { margin-top:10px; padding:8px 12px; border-radius:10px; border:1px solid #00e5ff; background:linear-gradient(180deg, rgba(0,229,255,0.3), rgba(0,229,255,0.15)); color:#e6f1ff; font-weight:700; cursor:pointer;}
+    canvas { display:block;}
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div id="left">
+      <div class="pill">Score: <span id="score">0</span></div>
+      <div class="pill">High: <span id="high">0</span></div>
+      <div class="pill">Speed: <span id="spd">6</span></div>
+    </div>
+    <div class="pill">W/A/S/D or Arrows to move, Up to jump, Space to pause</div>
+  </div>
+  <div id="center">
+    <div class="panel">
+      <h1>3D Runner</h1>
+      <p>A minimal 3D game built with Three.js</p>
+      <p>Controls: Move with WASD/Arrows, Jump with Up, Pause with Space</p>
+      <button id="startBtn">Start</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.161.0/build/three.module.js"
+    }
+  }
+  </script>
+  <script type="module">
+  import * as THREE from 'three';
+  import { OrbitControls } from 'https://unpkg.com/three@0.161.0/examples/jsm/controls/OrbitControls.js';
+  (() => {
+    const scoreEl = document.getElementById('score');
+    const highEl = document.getElementById('high');
+    const spdEl = document.getElementById('spd');
+    const center = document.getElementById('center');
+    const startBtn = document.getElementById('startBtn');
+
+    const HS_KEY = 'runner_highscore_v1';
+    const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+
+    let scene, camera, renderer, controls;
+    let player, playerBB;
+    let obstacles = [];
+    let obstacleBBs = [];
+    let playing = false;
+    let score = 0;
+    let high = Number(localStorage.getItem(HS_KEY) || '0');
+    let baseSpeed = 6; // units / second
+    let speed = baseSpeed;
+    let spawnEvery = 1.1; // seconds
+    let lastSpawn = 0;
+    let yVel = 0;
+    const gravity = -22;
+    const clock = new THREE.Clock();
+    const keys = {};
+
+    function init() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1020);
+      scene.fog = new THREE.Fog(0x0b1020, 18, 80);
+
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+      camera.position.set(0, 3.5, 8);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      renderer.shadowMap.enabled = true;
+      document.body.appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.enablePan = false;
+      controls.maxPolarAngle = Math.PI * 0.49;
+      controls.target.set(0, 1, 0);
+
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x223355, 0.8);
+      scene.add(hemi);
+      const dir = new THREE.DirectionalLight(0xffffff, 1.0);
+      dir.position.set(-6, 10, 6);
+      dir.castShadow = true;
+      dir.shadow.mapSize.set(1024, 1024);
+      dir.shadow.camera.near = 0.5;
+      dir.shadow.camera.far = 50;
+      dir.shadow.camera.left = -12;
+      dir.shadow.camera.right = 12;
+      dir.shadow.camera.top = 12;
+      dir.shadow.camera.bottom = -12;
+      scene.add(dir);
+
+      const groundGeo = new THREE.PlaneGeometry(40, 200, 1, 1);
+      const groundMat = new THREE.MeshStandardMaterial({ color: 0x0e7a3b, roughness: 0.95, metalness: 0.0 });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.z = 40;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const laneMat = new THREE.MeshStandardMaterial({ color: 0x1db954, roughness: 0.85 });
+      for (let i = -4; i <= 4; i += 2) {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.02, 200), laneMat);
+        strip.position.set(i, 0.01, 40);
+        strip.receiveShadow = true;
+        scene.add(strip);
+      }
+
+      const playerMat = new THREE.MeshStandardMaterial({ color: 0x00e5ff, metalness: 0.2, roughness: 0.4 });
+      player = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), playerMat);
+      player.position.set(0, 0.5, 0);
+      player.castShadow = true;
+      scene.add(player);
+      playerBB = new THREE.Box3().setFromObject(player);
+
+      const skyGeo = new THREE.SphereGeometry(120, 32, 16);
+      const skyMat = new THREE.MeshBasicMaterial({ color: 0x0b1020, side: THREE.BackSide });
+      const sky = new THREE.Mesh(skyGeo, skyMat);
+      scene.add(sky);
+
+      window.addEventListener('resize', onResize);
+      window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key === ' ') { e.preventDefault(); togglePause(); } });
+      window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+      startBtn.addEventListener('click', startGame);
+
+      highEl.textContent = high;
+      spdEl.textContent = baseSpeed.toFixed(0);
+    }
+
+    function startGame() {
+      resetGame();
+      playing = true;
+      center.style.display = 'none';
+    }
+
+    function togglePause() {
+      if (!player) return;
+      playing = !playing;
+      center.style.display = playing ? 'none' : 'grid';
+    }
+
+    function resetGame() {
+      // clear obstacles
+      for (const o of obstacles) scene.remove(o);
+      obstacles = [];
+      obstacleBBs = [];
+      lastSpawn = 0;
+      score = 0;
+      speed = baseSpeed;
+      yVel = 0;
+      // reset player
+      player.position.set(0, 0.5, 0);
+      player.rotation.set(0, 0, 0);
+      playerBB.setFromObject(player);
+      // camera reset
+      camera.position.set(0, 3.5, 8);
+      controls.target.set(0, 1, -6);
+      controls.update();
+    }
+
+    function onResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function spawnObstacle() {
+      const width = 0.8 + Math.random() * 1.6;
+      const height = 0.8 + Math.random() * 1.6;
+      const depth = 0.8 + Math.random() * 1.6;
+      const mat = new THREE.MeshStandardMaterial({ color: 0xff4d6d, roughness: 0.6 });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat);
+      const laneX = [-4, -2, 0, 2, 4][(Math.random() * 5) | 0];
+      mesh.position.set(laneX, height / 2, -40);
+      mesh.castShadow = true;
+      scene.add(mesh);
+      obstacles.push(mesh);
+      obstacleBBs.push(new THREE.Box3().setFromObject(mesh));
+    }
+
+    function maybeSpawn(t) {
+      if (t - lastSpawn > spawnEvery) {
+        lastSpawn = t;
+        spawnObstacle();
+        // slightly ramp difficulty
+        spawnEvery = Math.max(0.55, spawnEvery - 0.01);
+        speed = Math.min(16, speed + 0.05);
+        spdEl.textContent = speed.toFixed(0);
+      }
+    }
+
+    function handleInput(dt) {
+      const left = keys['a'] || keys['arrowleft'];
+      const right = keys['d'] || keys['arrowright'];
+      const up = keys['w'] || keys['arrowup'];
+      const down = keys['s'] || keys['arrowdown'];
+
+      let dx = 0;
+      if (left) dx -= 1;
+      if (right) dx += 1;
+      player.position.x += dx * 8 * dt;
+      player.position.x = clamp(player.position.x, -4.8, 4.8);
+
+      // Jump when up pressed and on ground
+      const onGround = Math.abs(player.position.y - 0.5) < 0.001 && yVel <= 0;
+      if (up && onGround) {
+        yVel = 8.5;
+      }
+      yVel += gravity * dt;
+      player.position.y += yVel * dt;
+      if (player.position.y < 0.5) {
+        player.position.y = 0.5;
+        yVel = 0;
+      }
+
+      // Lean effect
+      player.rotation.z = THREE.MathUtils.lerp(player.rotation.z, THREE.MathUtils.degToRad(-12 * dx), 0.1);
+    }
+
+    function update(dt, t) {
+      if (playing) {
+        maybeSpawn(t);
+        handleInput(dt);
+        // move obstacles towards player
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const o = obstacles[i];
+          o.position.z += speed * dt;
+          obstacleBBs[i].setFromObject(o);
+          // remove if passed camera
+          if (o.position.z > 10) {
+            scene.remove(o);
+            obstacles.splice(i, 1);
+            obstacleBBs.splice(i, 1);
+            score += 10;
+          }
+        }
+        playerBB.setFromObject(player);
+        // collisions
+        for (let i = 0; i < obstacleBBs.length; i++) {
+          if (playerBB.intersectsBox(obstacleBBs[i])) {
+            return gameOver();
+          }
+        }
+        // score over time
+        score += dt * 5;
+      }
+      // camera follow
+      controls.target.lerp(new THREE.Vector3(player.position.x, 1, -6), 0.08);
+      camera.position.lerp(new THREE.Vector3(player.position.x, 3.5, 8), 0.06);
+      controls.update();
+      scoreEl.textContent = Math.floor(score).toString();
+    }
+
+    function gameOver() {
+      playing = false;
+      center.style.display = 'grid';
+      high = Math.max(high, Math.floor(score));
+      localStorage.setItem(HS_KEY, String(high));
+      highEl.textContent = high;
+      // reset difficulty
+      spawnEvery = 1.1;
+      speed = baseSpeed;
+    }
+
+    function animate() {
+      const dt = Math.min(0.033, clock.getDelta());
+      const t = clock.elapsedTime;
+      update(dt, t);
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    // boot
+    init();
+    animate();
+  })();
+  </script>
+</body>
+</html>
